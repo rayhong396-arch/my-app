@@ -1,0 +1,925 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>金豬帳本</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,wght@0,400;0,500;0,600;1,400&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<style>
+  :root{
+    --bg:#191A1D; --card:#232529; --card-2:#2A2C31; --border:#34363B;
+    --ink:#EDE7DB; --ink-dim:#9A968C; --brass:#C9A03D; --brass-dim:#8A7230;
+    --pos:#7C9A7E; --neg:#B5615A; --radius:14px;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  html,body{ height:100%; background:#0C0D0F; }
+  body{ font-family:'Inter',sans-serif; color:var(--ink); }
+  #root{ display:flex; justify-content:center; min-height:100vh; }
+  .app-shell{
+    width:100%; max-width:480px; min-height:100vh; background:var(--bg);
+    position:relative; display:flex; flex-direction:column;
+  }
+  .screen{ flex:1; overflow-y:auto; padding-bottom:90px; }
+
+  .topbar{ display:flex; align-items:center; justify-content:space-between; padding:28px 20px 8px; }
+  .topbar .title{ font-family:'Newsreader', serif; font-size:24px; font-weight:500; }
+  .dial{
+    width:36px; height:36px; border-radius:50%; border:1.5px solid var(--brass-dim);
+    display:flex; align-items:center; justify-content:center; cursor:pointer; position:relative;
+    background:radial-gradient(circle at 35% 30%, #2E2A1E, #1c1a14); flex-shrink:0;
+  }
+  .dial::after{ content:''; width:3px; height:9px; background:var(--brass); border-radius:2px;
+    position:absolute; top:6px; transition:transform .3s ease; }
+  .dial.private::after{ transform:rotate(180deg); background:var(--ink-dim); }
+  .blurred{ filter:blur(6px); user-select:none; }
+
+  .card{ margin:14px 20px; background:var(--card); border:1px solid var(--border);
+    border-radius:var(--radius); padding:16px; }
+  .card-label{ font-size:11.5px; letter-spacing:1px; text-transform:uppercase;
+    color:var(--ink-dim); font-weight:600; margin-bottom:10px; }
+
+  .btn{
+    border:none; border-radius:10px; padding:10px 16px; font-size:13.5px; font-weight:600;
+    cursor:pointer; font-family:'Inter';
+  }
+  .btn-primary{ background:var(--brass); color:#1a1608; }
+  .btn-secondary{ background:var(--card-2); color:var(--ink); border:1px solid var(--border); }
+  .btn-danger{ background:transparent; color:var(--neg); border:1px solid var(--neg); }
+  .btn-block{ width:100%; }
+  .btn:disabled{ opacity:.4; cursor:not-allowed; }
+
+  input[type=text], input[type=number], select{
+    width:100%; background:var(--card-2); border:1px solid var(--border); border-radius:8px;
+    padding:9px 11px; color:var(--ink); font-family:'Inter'; font-size:13.5px; outline:none;
+  }
+  label{ display:block; font-size:11px; color:var(--ink-dim); margin-bottom:5px; }
+  .field{ margin-bottom:12px; }
+  .field-row{ display:flex; gap:10px; }
+  .field-row .field{ flex:1; }
+
+  .type-chips{ display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px; }
+  .type-chip{
+    padding:9px 16px; border-radius:999px; font-size:13px; font-weight:500;
+    background:var(--card-2); border:1px solid var(--border); color:var(--ink-dim); cursor:pointer;
+  }
+  .type-chip.active{ background:var(--brass); color:#1a1608; border-color:var(--brass); }
+
+  .tabbar{
+    position:absolute; bottom:0; left:0; right:0; background:rgba(25,26,29,0.95);
+    backdrop-filter:blur(12px); border-top:1px solid var(--border);
+    display:flex; padding:10px 0 18px;
+  }
+  .tab{ flex:1; display:flex; flex-direction:column; align-items:center; gap:4px;
+    color:var(--ink-dim); font-size:10px; cursor:pointer; background:none; border:none; }
+  .tab.active{ color:var(--brass); }
+  .tab .ic{ font-size:19px; }
+
+  .subtabs{ display:flex; gap:8px; margin:8px 20px 4px; overflow-x:auto; }
+  .subtab{ flex-shrink:0; padding:8px 15px; border-radius:999px; background:var(--card);
+    border:1px solid var(--border); color:var(--ink-dim); font-size:12.5px; font-weight:600; cursor:pointer; white-space:nowrap; }
+  .subtab.active{ background:var(--brass); color:#1a1608; border-color:var(--brass); }
+
+  .row{ display:flex; align-items:center; gap:12px; padding:12px 0; border-bottom:1px solid var(--border); }
+  .row:last-child{ border-bottom:none; }
+  .row-icon{ width:34px; height:34px; border-radius:9px; background:var(--card-2);
+    display:flex; align-items:center; justify-content:center; font-size:15px; flex-shrink:0; }
+  .row-main{ flex:1; }
+  .row-title{ font-size:13.5px; font-weight:500; }
+  .row-sub{ font-size:11px; color:var(--ink-dim); margin-top:2px; }
+  .row-val{ font-family:'IBM Plex Mono'; font-size:13px; font-weight:500; }
+  .row-del{ color:var(--neg); font-size:12px; cursor:pointer; padding:4px 8px; flex-shrink:0; }
+
+  .empty-hint{ text-align:center; color:var(--ink-dim); font-size:12.5px; padding:30px 10px; }
+
+  .split-cols{ display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:0 20px; }
+  .col{ background:var(--card); border:1px solid var(--border); border-radius:var(--radius);
+    padding:14px 12px; min-height:140px; }
+  .col-head{ display:flex; align-items:center; gap:6px; font-size:12px; font-weight:600;
+    color:var(--ink-dim); text-transform:uppercase; letter-spacing:.6px; margin-bottom:10px;
+    padding-bottom:8px; border-bottom:1px solid var(--border); }
+  .col-head .sum{ margin-left:auto; font-family:'IBM Plex Mono'; font-size:11px; color:var(--brass); font-weight:600; }
+  .mini-item{ padding:7px 0; border-bottom:1px solid var(--border); }
+  .mini-item:last-child{ border-bottom:none; }
+  .mini-title{ font-size:12.5px; font-weight:500; }
+  .mini-sub{ font-size:10.5px; color:var(--ink-dim); margin-top:2px; }
+
+  .input-row{ margin:14px 20px; display:flex; align-items:center; gap:12px; }
+  .mic-btn{ width:64px; height:64px; border-radius:50%;
+    background:radial-gradient(circle at 35% 30%, #E3BC5C, var(--brass) 65%);
+    display:flex; align-items:center; justify-content:center; font-size:26px; cursor:pointer; flex-shrink:0; }
+  .input-texts{ flex:1; }
+  .input-hint{ font-size:13px; font-weight:500; }
+  .input-sub{ font-size:11px; color:var(--ink-dim); margin-top:2px; }
+
+  .group-label{ font-size:11px; letter-spacing:1.2px; text-transform:uppercase;
+    color:var(--brass-dim); font-weight:600; margin:20px 20px 8px; }
+
+  .chip-list{ display:flex; flex-wrap:wrap; gap:8px; margin-bottom:10px; }
+  .chip{ display:flex; align-items:center; gap:6px; padding:6px 11px; border-radius:999px;
+    font-size:12px; background:var(--card-2); border:1px solid var(--border); color:var(--ink); }
+  .chip .del{ color:var(--neg); cursor:pointer; font-weight:700; }
+  .add-row{ display:flex; gap:8px; }
+  .add-row input{ flex:1; }
+
+  .piggy-hero{ margin:14px 20px; background:linear-gradient(155deg, #2A2413, var(--card) 60%);
+    border:1px solid var(--brass-dim); border-radius:var(--radius); padding:20px; }
+  .piggy-label{ font-size:12px; letter-spacing:1.2px; text-transform:uppercase; color:var(--brass); font-weight:600; }
+  .piggy-amount{ font-family:'Newsreader'; font-size:32px; margin-top:6px; }
+  .piggy-progress{ height:5px; background:rgba(255,255,255,0.08); border-radius:4px; margin-top:14px; overflow:hidden; }
+  .piggy-progress-fill{ height:100%; background:var(--brass); }
+
+  .goal-card{ margin:14px 20px; background:var(--card); border:1px solid var(--brass-dim);
+    border-radius:var(--radius); padding:16px; }
+  .goal-track{ height:6px; background:var(--card-2); border-radius:4px; overflow:hidden; margin-top:8px; }
+  .goal-track-fill{ height:100%; background:linear-gradient(90deg,var(--brass-dim),var(--brass)); }
+
+  .bar-chart{ display:flex; align-items:flex-end; gap:6px; height:80px; margin-top:10px; }
+  .bar{ flex:1; background:var(--brass); border-radius:3px 3px 0 0; min-height:2px; position:relative; }
+  .bar-label{ text-align:center; font-size:9px; color:var(--ink-dim); margin-top:4px; }
+  .bars-wrap{ display:flex; gap:6px; }
+  .bar-col{ flex:1; text-align:center; }
+
+  .onboard-wrap{ min-height:100vh; display:flex; flex-direction:column; padding:70px 24px 30px; position:relative; }
+  .progress-dots{ display:flex; gap:6px; justify-content:center; margin-bottom:28px; }
+  .pdot{ width:6px; height:6px; border-radius:50%; background:var(--card-2); }
+  .pdot.active{ background:var(--brass); width:18px; border-radius:3px; }
+  .step-title{ font-family:'Newsreader'; font-size:24px; font-weight:500; margin-bottom:6px; }
+  .step-sub{ font-size:13px; color:var(--ink-dim); margin-bottom:24px; line-height:1.6; }
+  .gender-row{ display:flex; gap:8px; }
+  .gender-opt{ flex:1; text-align:center; padding:11px; border-radius:10px; background:var(--card);
+    border:1px solid var(--border); color:var(--ink-dim); font-size:13px; cursor:pointer; }
+  .gender-opt.selected{ background:var(--brass); color:#1a1608; border-color:var(--brass); font-weight:600; }
+  .activity-opt{ display:flex; justify-content:space-between; align-items:center; padding:12px;
+    border-radius:10px; background:var(--card-2); border:1px solid var(--border); margin-bottom:8px; cursor:pointer; }
+  .activity-opt.selected{ border-color:var(--brass-dim); background:rgba(201,160,61,0.08); }
+  .skip-link{ position:absolute; top:28px; right:24px; font-size:12.5px; color:var(--ink-dim); cursor:pointer; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="text/babel" data-presets="react">
+const { useState, useEffect, useMemo } = React;
+
+const STORAGE_KEY = 'raylife_data_v1';
+
+function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,8); }
+function todayISO(){ return new Date().toISOString(); }
+function isToday(iso){
+  const d = new Date(iso), n = new Date();
+  return d.getFullYear()===n.getFullYear() && d.getMonth()===n.getMonth() && d.getDate()===n.getDate();
+}
+function fmtDate(iso){
+  const d = new Date(iso);
+  return (d.getMonth()+1)+'/'+d.getDate()+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
+}
+
+function defaultData(){
+  return {
+    onboardingCompleted: false,
+    userProfile: null,
+    financeRecords: [],
+    foodRecords: [],
+    exerciseRecords: [],
+    bodyRecords: [],
+    piggyRecords: [],
+    financeCategories: ['餐飲','交通','購物','娛樂','醫療','其他'],
+    foodCategories: ['主食','飲料','點心','水果','其他'],
+    accounts: ['現金','銀行帳戶'],
+    budget: { monthlyAmount: null },
+    piggyGoal: null,
+    personalGoal: null,
+    privacyMode: false,
+  };
+}
+
+function loadData(){
+  try{
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if(raw) return Object.assign(defaultData(), JSON.parse(raw));
+  }catch(e){}
+  return defaultData();
+}
+
+const ACTIVITY_LEVELS = [
+  {name:'久坐', sub:'很少或沒有運動', coef:1.2},
+  {name:'輕度活動', sub:'每週約1～3天輕度活動', coef:1.375},
+  {name:'中等活動', sub:'每週約3～5天有運動或活動', coef:1.55},
+  {name:'高度活動', sub:'每週約6～7天有運動', coef:1.725},
+  {name:'非常高度活動', sub:'體力勞動或高強度訓練', coef:1.9},
+];
+
+function Onboarding({ onComplete }){
+  const [step, setStep] = useState(1);
+  const [height, setHeight] = useState('');
+  const [weight, setWeight] = useState('');
+  const [age, setAge] = useState('');
+  const [gender, setGender] = useState('男');
+  const [activityIdx, setActivityIdx] = useState(0);
+  const [goalType, setGoalType] = useState('weight');
+  const [goalTarget, setGoalTarget] = useState('');
+  const [rewardText, setRewardText] = useState('');
+
+  const step1Valid = height.trim()!=='' && weight.trim()!=='' && age.trim()!=='';
+
+  function finish(){
+    const profile = (height && weight && age) ? {
+      heightCm: parseFloat(height), weightKg: parseFloat(weight),
+      age: parseInt(age), gender, activityCoefficient: ACTIVITY_LEVELS[activityIdx].coef
+    } : { heightCm:170, weightKg:65, age:30, gender:'男', activityCoefficient:1.2 };
+
+    const goal = (goalTarget.trim() || rewardText.trim()) ? {
+      type: goalType, targetValue: goalType!=='custom' ? (parseFloat(goalTarget)||null) : null,
+      targetText: goalType==='custom' ? goalTarget : null, rewardText
+    } : null;
+
+    onComplete(profile, goal, weight ? parseFloat(weight) : null);
+  }
+
+  return (
+    <div className="onboard-wrap">
+      {step<3 && <div className="skip-link" onClick={finish}>略過 →</div>}
+      <div className="progress-dots">
+        {[1,2,3].map(i=> <div key={i} className={"pdot"+(step===i?" active":"")}></div>)}
+      </div>
+
+      {step===1 && (
+        <div>
+          <div className="step-title">先認識你一下</div>
+          <div className="step-sub">這些數字只用來幫你計算每日熱量消耗，全部存在你的手機裡，不會上傳雲端</div>
+          <div className="field"><label>身高 (cm)</label><input type="text" value={height} onChange={e=>setHeight(e.target.value)} placeholder="例：175"/></div>
+          <div className="field"><label>體重 (kg)</label><input type="text" value={weight} onChange={e=>setWeight(e.target.value)} placeholder="例：70"/></div>
+          <div className="field"><label>年齡</label><input type="text" value={age} onChange={e=>setAge(e.target.value)} placeholder="例：35"/></div>
+          <div className="field">
+            <label>性別</label>
+            <div className="gender-row">
+              {['男','女','其他'].map(g=>(
+                <div key={g} className={"gender-opt"+(gender===g?" selected":"")} onClick={()=>setGender(g)}>{g}</div>
+              ))}
+            </div>
+          </div>
+          <div style={{flex:1}}></div>
+          <button className="btn btn-primary btn-block" disabled={!step1Valid} onClick={()=>setStep(2)}>下一步</button>
+        </div>
+      )}
+
+      {step===2 && (
+        <div>
+          <div className="step-title">平常活動量大概是？</div>
+          <div className="step-sub">用來估算你的每日熱量消耗，之後在設定裡隨時可以調整</div>
+          {ACTIVITY_LEVELS.map((lv,i)=>(
+            <div key={i} className={"activity-opt"+(activityIdx===i?" selected":"")} onClick={()=>setActivityIdx(i)}>
+              <div><div style={{fontWeight:500,fontSize:13.5}}>{lv.name}</div><div style={{fontSize:10.5,color:'var(--ink-dim)'}}>{lv.sub}</div></div>
+              <div style={{fontFamily:'IBM Plex Mono',color:'var(--brass)',fontSize:12}}>{lv.coef}</div>
+            </div>
+          ))}
+          <div style={{flex:1}}></div>
+          <button className="btn btn-primary btn-block" onClick={()=>setStep(3)}>下一步</button>
+          <div className="step-sub" style={{textAlign:'center',cursor:'pointer',marginTop:10}} onClick={()=>setStep(1)}>← 上一步</div>
+        </div>
+      )}
+
+      {step===3 && (
+        <div>
+          <div className="step-title">給自己一個目標</div>
+          <div className="step-sub">達成之後想怎麼犒賞自己？寫下來更有動力</div>
+          <div className="field">
+            <label>目標類型</label>
+            <div className="type-chips">
+              <div className={"type-chip"+(goalType==='weight'?" active":"")} onClick={()=>setGoalType('weight')}>💪 體重</div>
+              <div className={"type-chip"+(goalType==='savings'?" active":"")} onClick={()=>setGoalType('savings')}>💰 存錢</div>
+              <div className={"type-chip"+(goalType==='custom'?" active":"")} onClick={()=>setGoalType('custom')}>✏️ 自訂</div>
+            </div>
+          </div>
+          {goalType==='weight' && <div className="field"><label>目標體重 (kg)</label><input type="text" value={goalTarget} onChange={e=>setGoalTarget(e.target.value)} placeholder="例：60"/></div>}
+          {goalType==='savings' && <div className="field"><label>目標存款金額 (NT$)</label><input type="text" value={goalTarget} onChange={e=>setGoalTarget(e.target.value)} placeholder="例：100000"/></div>}
+          {goalType==='custom' && <div className="field"><label>你的目標</label><input type="text" value={goalTarget} onChange={e=>setGoalTarget(e.target.value)} placeholder="例：連續30天不外食"/></div>}
+          <div className="field"><label>達成後的獎勵</label><input type="text" value={rewardText} onChange={e=>setRewardText(e.target.value)} placeholder="例：買一直想要的相機鏡頭"/></div>
+          <div style={{flex:1}}></div>
+          <button className="btn btn-primary btn-block" onClick={finish}>完成，開始使用</button>
+          <div className="step-sub" style={{textAlign:'center',cursor:'pointer',marginTop:10}} onClick={()=>setStep(2)}>← 上一步</div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function AddForm({ data, onSave, onCancel, defaultType }){
+  const [types, setTypes] = useState({ finance:defaultType==='finance', food:defaultType==='food', exercise:defaultType==='exercise', body:defaultType==='body' });
+  const [financeAmount, setFinanceAmount] = useState('');
+  const [financeType, setFinanceType] = useState('expense');
+  const [financeCat, setFinanceCat] = useState(data.financeCategories[0]||'其他');
+  const [financeAccount, setFinanceAccount] = useState(data.accounts[0]||'現金');
+  const [financeNote, setFinanceNote] = useState('');
+
+  const [foodName, setFoodName] = useState('');
+  const [foodCal, setFoodCal] = useState('');
+  const [foodMeal, setFoodMeal] = useState('午餐');
+  const [foodCat, setFoodCat] = useState(data.foodCategories[0]||'其他');
+
+  const [exType, setExType] = useState('');
+  const [exDuration, setExDuration] = useState('');
+  const [exCal, setExCal] = useState('');
+
+  const [bodyWeight, setBodyWeight] = useState('');
+  const [bodyFat, setBodyFat] = useState('');
+  const [bodyVisceral, setBodyVisceral] = useState('');
+
+  function toggleType(key){ setTypes(t=>({...t,[key]:!t[key]})); }
+
+  const anyOn = types.finance||types.food||types.exercise||types.body;
+  const valid = (!types.finance || financeAmount.trim()!=='') &&
+                (!types.exercise || (exDuration.trim()!=='' && exCal.trim()!=='')) &&
+                (!types.body || bodyWeight.trim()!=='');
+
+  function handleSave(){
+    const now = todayISO();
+    let financeId=null, foodId=null;
+    const newFinance=[], newFood=[], newExercise=[], newBody=[];
+
+    if(types.food && foodName.trim()){
+      const id = uid(); foodId=id;
+      newFood.push({ id, date:now, name:foodName, calories:parseInt(foodCal)||0, mealType:foodMeal, categoryName:foodCat, estimated:true, linkedFinanceId:null });
+    }
+    if(types.finance && financeAmount.trim()){
+      const id = uid(); financeId=id;
+      newFinance.push({ id, date:now, type:financeType, amount:parseFloat(financeAmount), currency:'TWD', categoryName:financeCat, accountName:financeAccount, note:financeNote, linkedFoodId:foodId });
+    }
+    if(types.exercise && exType.trim()){
+      newExercise.push({ id:uid(), date:now, exerciseType:exType, durationMinutes:parseInt(exDuration)||0, caloriesBurned:parseInt(exCal)||0 });
+    }
+    if(types.body && bodyWeight.trim()){
+      newBody.push({ id:uid(), date:now, weight:parseFloat(bodyWeight), bodyFat:bodyFat?parseFloat(bodyFat):null, visceralFat:bodyVisceral?parseFloat(bodyVisceral):null });
+    }
+    if(foodId && financeId){ newFood[0].linkedFinanceId = financeId; }
+
+    onSave({ newFinance, newFood, newExercise, newBody });
+  }
+
+  return (
+    <div className="card">
+      <div className="card-label">新增一筆</div>
+      <div className="type-chips">
+        <div className={"type-chip"+(types.finance?" active":"")} onClick={()=>toggleType('finance')}>💰 記帳</div>
+        <div className={"type-chip"+(types.food?" active":"")} onClick={()=>toggleType('food')}>🔥 熱量</div>
+        <div className={"type-chip"+(types.exercise?" active":"")} onClick={()=>toggleType('exercise')}>🏃 運動</div>
+        <div className={"type-chip"+(types.body?" active":"")} onClick={()=>toggleType('body')}>💪 身體</div>
+      </div>
+
+      {types.finance && (
+        <div style={{marginBottom:14}}>
+          <div className="field-row">
+            <div className="field"><label>金額</label><input type="text" value={financeAmount} onChange={e=>setFinanceAmount(e.target.value)} placeholder="0"/></div>
+            <div className="field"><label>類別</label>
+              <select value={financeCat} onChange={e=>setFinanceCat(e.target.value)}>
+                {data.financeCategories.map(c=><option key={c} value={c}>{c}</option>)}
+              </select>
+            </div>
+          </div>
+          <div className="field-row">
+            <div className="field"><label>帳戶</label>
+              <select value={financeAccount} onChange={e=>setFinanceAccount(e.target.value)}>
+                {data.accounts.map(a=><option key={a} value={a}>{a}</option>)}
+              </select>
+            </div>
+            <div className="field"><label>備註</label><input type="text" value={financeNote} onChange={e=>setFinanceNote(e.target.value)} placeholder="選填"/></div>
+          </div>
+        </div>
+      )}
+
+      {types.food && (
+        <div style={{marginBottom:14}}>
+          <div className="field-row">
+            <div className="field"><label>品項</label><input type="text" value={foodName} onChange={e=>setFoodName(e.target.value)} placeholder="例：拿鐵"/></div>
+            <div className="field"><label>約kcal</label><input type="text" value={foodCal} onChange={e=>setFoodCal(e.target.value)} placeholder="估算值"/></div>
+          </div>
+          <div className="field-row">
+            <div className="field"><label>餐別</label>
+              <select value={foodMeal} onChange={e=>setFoodMeal(e.target.value)}>
+                {['早餐','午餐','晚餐','點心'].map(m=><option key={m}>{m}</option>)}
+              </select>
+            </div>
+            <div className="field"><label>分類</label>
+              <select value={foodCat} onChange={e=>setFoodCat(e.target.value)}>
+                {data.foodCategories.map(c=><option key={c} value={c}>{c}</option>)}
+              </select>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {types.exercise && (
+        <div className="field-row" style={{marginBottom:14}}>
+          <div className="field"><label>類型</label><input type="text" value={exType} onChange={e=>setExType(e.target.value)} placeholder="例：跑步"/></div>
+          <div className="field"><label>分鐘</label><input type="text" value={exDuration} onChange={e=>setExDuration(e.target.value)} placeholder="30"/></div>
+          <div className="field"><label>消耗kcal</label><input type="text" value={exCal} onChange={e=>setExCal(e.target.value)} placeholder="估算"/></div>
+        </div>
+      )}
+
+      {types.body && (
+        <div className="field-row" style={{marginBottom:14}}>
+          <div className="field"><label>體重kg</label><input type="text" value={bodyWeight} onChange={e=>setBodyWeight(e.target.value)} /></div>
+          <div className="field"><label>體脂%</label><input type="text" value={bodyFat} onChange={e=>setBodyFat(e.target.value)} placeholder="選填"/></div>
+          <div className="field"><label>內脂</label><input type="text" value={bodyVisceral} onChange={e=>setBodyVisceral(e.target.value)} placeholder="選填"/></div>
+        </div>
+      )}
+
+      {!anyOn && <div className="empty-hint">選擇上方類型後才會出現填寫欄位</div>}
+
+      <div style={{display:'flex',gap:10,marginTop:6}}>
+        <button className="btn btn-secondary" style={{flex:1}} onClick={onCancel}>取消</button>
+        <button className="btn btn-primary" style={{flex:2}} disabled={!anyOn||!valid} onClick={handleSave}>儲存</button>
+      </div>
+    </div>
+  );
+}
+
+function HomeScreen({ data, setData }){
+  const [showAdd, setShowAdd] = useState(false);
+
+  const todayFinance = data.financeRecords.filter(r=>isToday(r.date)).sort((a,b)=>new Date(b.date)-new Date(a.date));
+  const todayFood = data.foodRecords.filter(r=>isToday(r.date)).sort((a,b)=>new Date(b.date)-new Date(a.date));
+  const todayExercise = data.exerciseRecords.filter(r=>isToday(r.date)).sort((a,b)=>new Date(b.date)-new Date(a.date));
+
+  const financeTotal = todayFinance.reduce((s,r)=> s + (r.type==='expense'?-r.amount:r.amount), 0);
+
+  function handleAddSave(result){
+    setData(d=>({
+      ...d,
+      financeRecords:[...d.financeRecords, ...result.newFinance],
+      foodRecords:[...d.foodRecords, ...result.newFood],
+      exerciseRecords:[...d.exerciseRecords, ...result.newExercise],
+      bodyRecords:[...d.bodyRecords, ...result.newBody],
+    }));
+    setShowAdd(false);
+  }
+
+  return (
+    <div className="screen">
+      <div className="topbar">
+        <div className="title">今天，{new Date().getMonth()+1}月{new Date().getDate()}日</div>
+        <div className={"dial"+(data.privacyMode?" private":"")} onClick={()=>setData(d=>({...d,privacyMode:!d.privacyMode}))}></div>
+      </div>
+
+      {!showAdd ? (
+        <div className="input-row">
+          <div className="mic-btn" onClick={()=>setShowAdd(true)}>✏️</div>
+          <div className="input-texts">
+            <div className="input-hint">按這裡記一筆</div>
+            <div className="input-sub">記帳、飲食、運動、身體數值都可以</div>
+          </div>
+        </div>
+      ) : (
+        <AddForm data={data} onSave={handleAddSave} onCancel={()=>setShowAdd(false)} defaultType="finance" />
+      )}
+
+      <div className="group-label" style={{marginTop:26}}>今天記下的事</div>
+      <div className="split-cols">
+        <div className="col">
+          <div className="col-head">💰 記帳項 <span className={"sum"+(data.privacyMode?" blurred":"")}>{financeTotal>=0?'+':''}{financeTotal.toFixed(0)}</span></div>
+          {todayFinance.length===0 ? <div className="empty-hint" style={{padding:'10px 0'}}>今天還沒有記帳</div> :
+            todayFinance.map(r=>(
+              <div key={r.id} className="mini-item">
+                <div className="mini-title">{r.categoryName}</div>
+                <div className="mini-sub">{r.note||r.accountName}</div>
+                <div className={"mini-sub"+(data.privacyMode?" blurred":"")} style={{color:r.type==='expense'?'var(--neg)':'var(--pos)',fontFamily:'IBM Plex Mono'}}>{r.type==='expense'?'-':'+'}{r.amount}</div>
+              </div>
+            ))
+          }
+        </div>
+        <div className="col">
+          <div className="col-head">🍱 消耗項</div>
+          {(todayFood.length===0 && todayExercise.length===0) ? <div className="empty-hint" style={{padding:'10px 0'}}>今天還沒有飲食/運動</div> : (
+            <React.Fragment>
+              {todayFood.map(r=>(
+                <div key={r.id} className="mini-item">
+                  <div className="mini-title">{r.name}</div>
+                  <div className="mini-sub">{r.mealType} · 約{r.calories}kcal</div>
+                </div>
+              ))}
+              {todayExercise.map(r=>(
+                <div key={r.id} className="mini-item">
+                  <div className="mini-title">{r.exerciseType} {r.durationMinutes}分鐘</div>
+                  <div className="mini-sub" style={{color:'var(--pos)'}}>−{r.caloriesBurned} kcal</div>
+                </div>
+              ))}
+            </React.Fragment>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function PiggyTab({ data, sortedPiggy, balance, onAdd, onDel }){
+  const [showForm, setShowForm] = useState(false);
+  const [type, setType] = useState('deposit');
+  const [amount, setAmount] = useState('');
+  const [source, setSource] = useState('薪資');
+  const goal = data.piggyGoal;
+  const pct = goal ? Math.min(100, (balance/goal*100)) : 0;
+
+  return (
+    <div>
+      <div className="piggy-hero">
+        <div className="piggy-label">🐷 金豬庫存</div>
+        <div className={"piggy-amount"+(data.privacyMode?" blurred":"")}>${balance.toLocaleString()}</div>
+        {goal && <div className="row-sub">目標 ${goal.toLocaleString()} · 達成 {pct.toFixed(1)}%</div>}
+        {goal && <div className="piggy-progress"><div className="piggy-progress-fill" style={{width:pct+'%'}}></div></div>}
+      </div>
+      <div style={{margin:'10px 20px'}}>
+        <button className="btn btn-primary" onClick={()=>setShowForm(!showForm)}>＋ 存入/取出</button>
+      </div>
+      {showForm && (
+        <div className="card">
+          <div className="type-chips">
+            <div className={"type-chip"+(type==='deposit'?" active":"")} onClick={()=>setType('deposit')}>存入</div>
+            <div className={"type-chip"+(type==='withdrawal'?" active":"")} onClick={()=>setType('withdrawal')}>取出</div>
+          </div>
+          <div className="field-row">
+            <div className="field"><label>金額</label><input type="text" value={amount} onChange={e=>setAmount(e.target.value)}/></div>
+            <div className="field"><label>來源/原因</label><input type="text" value={source} onChange={e=>setSource(e.target.value)}/></div>
+          </div>
+          <button className="btn btn-primary btn-block" disabled={!amount.trim()} onClick={()=>{onAdd(type,amount,source); setAmount(''); setShowForm(false);}}>儲存</button>
+        </div>
+      )}
+      <div className="card">
+        {sortedPiggy.length===0 ? <div className="empty-hint">還沒有金豬紀錄</div> :
+          sortedPiggy.map(r=>(
+            <div key={r.id} className="row">
+              <div className="row-icon">{r.type==='deposit'?'➕':'➖'}</div>
+              <div className="row-main"><div className="row-title">{r.source}</div><div className="row-sub">{fmtDate(r.date)}</div></div>
+              <div className={"row-val"+(data.privacyMode?" blurred":"")} style={{color:r.type==='deposit'?'var(--pos)':'var(--neg)'}}>{r.type==='deposit'?'+':'-'}{r.amount}</div>
+              <div className="row-del" onClick={()=>onDel(r.id)}>刪除</div>
+            </div>
+          ))
+        }
+      </div>
+    </div>
+  );
+}
+
+function RecordsScreen({ data, setData }){
+  const [tab, setTab] = useState('food');
+  const [showAdd, setShowAdd] = useState(false);
+
+  function handleAddSave(result){
+    setData(d=>({
+      ...d,
+      financeRecords:[...d.financeRecords, ...result.newFinance],
+      foodRecords:[...d.foodRecords, ...result.newFood],
+      exerciseRecords:[...d.exerciseRecords, ...result.newExercise],
+      bodyRecords:[...d.bodyRecords, ...result.newBody],
+    }));
+    setShowAdd(false);
+  }
+  function delItem(listKey, id){
+    setData(d=>({...d,[listKey]:d[listKey].filter(x=>x.id!==id)}));
+  }
+  function addPiggy(type, amount, source){
+    setData(d=>({...d, piggyRecords:[...d.piggyRecords, {id:uid(), date:todayISO(), type, amount:parseFloat(amount), source}]}));
+  }
+
+  const sortedFood = [...data.foodRecords].sort((a,b)=>new Date(b.date)-new Date(a.date));
+  const sortedFinance = [...data.financeRecords].sort((a,b)=>new Date(b.date)-new Date(a.date));
+  const sortedBody = [...data.bodyRecords].sort((a,b)=>new Date(b.date)-new Date(a.date));
+  const sortedPiggy = [...data.piggyRecords].sort((a,b)=>new Date(b.date)-new Date(a.date));
+
+  const piggyBalance = data.piggyRecords.reduce((s,r)=> s + (r.type==='deposit'?r.amount:-r.amount), 0);
+
+  return (
+    <div className="screen">
+      <div className="topbar"><div className="title">記錄</div></div>
+      <div className="subtabs">
+        <div className={"subtab"+(tab==='food'?" active":"")} onClick={()=>{setTab('food');setShowAdd(false);}}>🔥 熱量</div>
+        <div className={"subtab"+(tab==='finance'?" active":"")} onClick={()=>{setTab('finance');setShowAdd(false);}}>💰 記帳</div>
+        <div className={"subtab"+(tab==='body'?" active":"")} onClick={()=>{setTab('body');setShowAdd(false);}}>💪 體況</div>
+        <div className={"subtab"+(tab==='piggy'?" active":"")} onClick={()=>{setTab('piggy');setShowAdd(false);}}>🐷 金豬</div>
+      </div>
+
+      {tab!=='piggy' && !showAdd && (
+        <div style={{margin:'10px 20px'}}>
+          <button className="btn btn-primary" onClick={()=>setShowAdd(true)}>＋ 新增一筆</button>
+        </div>
+      )}
+      {tab!=='piggy' && showAdd && (
+        <AddForm data={data} onSave={handleAddSave} onCancel={()=>setShowAdd(false)} defaultType={tab} />
+      )}
+
+      {tab==='food' && (
+        <div className="card">
+          {sortedFood.length===0 ? <div className="empty-hint">還沒有飲食紀錄</div> :
+            sortedFood.map(r=>(
+              <div key={r.id} className="row">
+                <div className="row-icon">🍱</div>
+                <div className="row-main"><div className="row-title">{r.name}</div><div className="row-sub">{r.mealType} · {r.categoryName} · {fmtDate(r.date)} · 約{r.calories}kcal</div></div>
+                <div className="row-del" onClick={()=>delItem('foodRecords', r.id)}>刪除</div>
+              </div>
+            ))
+          }
+        </div>
+      )}
+
+      {tab==='finance' && (
+        <div className="card">
+          {sortedFinance.length===0 ? <div className="empty-hint">還沒有記帳紀錄</div> :
+            sortedFinance.map(r=>(
+              <div key={r.id} className="row">
+                <div className="row-icon">{r.type==='expense'?'💸':'💵'}</div>
+                <div className="row-main"><div className="row-title">{r.categoryName}</div><div className="row-sub">{r.accountName} · {r.note} · {fmtDate(r.date)}</div></div>
+                <div className={"row-val"+(data.privacyMode?" blurred":"")} style={{color:r.type==='expense'?'var(--neg)':'var(--pos)'}}>{r.type==='expense'?'-':'+'}{r.amount}</div>
+                <div className="row-del" onClick={()=>delItem('financeRecords', r.id)}>刪除</div>
+              </div>
+            ))
+          }
+        </div>
+      )}
+
+      {tab==='body' && (
+        <div className="card">
+          {sortedBody.length===0 ? <div className="empty-hint">還沒有體況紀錄</div> :
+            sortedBody.map(r=>{
+              const bmiVal = data.userProfile ? (r.weight/Math.pow(data.userProfile.heightCm/100,2)).toFixed(1) : null;
+              return (
+                <div key={r.id} className="row">
+                  <div className="row-icon">💪</div>
+                  <div className="row-main"><div className="row-title">{fmtDate(r.date)}</div><div className="row-sub">{r.bodyFat?("體脂 "+r.bodyFat+"% · "):''}{bmiVal?("BMI "+bmiVal):''}</div></div>
+                  <div className={"row-val"+(data.privacyMode?" blurred":"")}>{r.weight} kg</div>
+                  <div className="row-del" onClick={()=>delItem('bodyRecords', r.id)}>刪除</div>
+                </div>
+              );
+            })
+          }
+        </div>
+      )}
+
+      {tab==='piggy' && (
+        <PiggyTab data={data} sortedPiggy={sortedPiggy} balance={piggyBalance} onAdd={addPiggy} onDel={id=>delItem('piggyRecords', id)} />
+      )}
+    </div>
+  );
+}
+
+function TrendsScreen({ data }){
+  const last7 = useMemo(()=>{
+    const days = [];
+    for(let i=6;i>=0;i--){
+      const d = new Date(); d.setDate(d.getDate()-i);
+      days.push(d);
+    }
+    return days;
+  }, []);
+
+  const calorieByDay = last7.map(d=>{
+    const sum = data.foodRecords.filter(r=>{
+      const rd = new Date(r.date);
+      return rd.getFullYear()===d.getFullYear() && rd.getMonth()===d.getMonth() && rd.getDate()===d.getDate();
+    }).reduce((s,r)=>s+r.calories,0);
+    return { label:(d.getMonth()+1)+'/'+d.getDate(), value: sum };
+  });
+  const maxCal = Math.max(1, ...calorieByDay.map(x=>x.value));
+
+  const thisMonth = new Date();
+  const monthFinance = data.financeRecords.filter(r=>{
+    const rd = new Date(r.date);
+    return rd.getFullYear()===thisMonth.getFullYear() && rd.getMonth()===thisMonth.getMonth();
+  });
+  const income = monthFinance.filter(r=>r.type==='income').reduce((s,r)=>s+r.amount,0);
+  const expense = monthFinance.filter(r=>r.type==='expense').reduce((s,r)=>s+r.amount,0);
+
+  const catTotals = {};
+  monthFinance.filter(r=>r.type==='expense').forEach(r=>{ catTotals[r.categoryName]=(catTotals[r.categoryName]||0)+r.amount; });
+  const catList = Object.entries(catTotals).sort((a,b)=>b[1]-a[1]);
+  const maxCat = Math.max(1, ...catList.map(x=>x[1]));
+
+  const sortedBody = [...data.bodyRecords].sort((a,b)=>new Date(a.date)-new Date(b.date));
+  const piggyBalance = data.piggyRecords.reduce((s,r)=> s + (r.type==='deposit'?r.amount:-r.amount), 0);
+
+  const goal = data.personalGoal;
+  let goalProgress = null;
+  if(goal){
+    if(goal.type==='weight' && sortedBody.length>0 && data.userProfile){
+      const start = data.userProfile.weightKg, current = sortedBody[sortedBody.length-1].weight, target = goal.targetValue;
+      const total = Math.abs(start-target)||1;
+      const done = Math.abs(start-current);
+      goalProgress = Math.min(100, (done/total*100));
+    } else if(goal.type==='savings'){
+      goalProgress = goal.targetValue ? Math.min(100, piggyBalance/goal.targetValue*100) : null;
+    }
+  }
+
+  return (
+    <div className="screen">
+      <div className="topbar"><div className="title">趨勢</div></div>
+
+      <div className="card">
+        <div className="card-label">近7天熱量攝取</div>
+        <div className="bars-wrap">
+          {calorieByDay.map((d,i)=>(
+            <div key={i} className="bar-col">
+              <div className="bar-chart" style={{height:80}}>
+                <div className="bar" style={{height:(d.value/maxCal*80)+'px'}}></div>
+              </div>
+              <div className="bar-label">{d.label}</div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="card">
+        <div className="card-label">本月收支</div>
+        <div style={{display:'flex',gap:20}}>
+          <div><div className="row-sub">收入</div><div className={(data.privacyMode?"blurred":"")} style={{fontFamily:'IBM Plex Mono',color:'var(--pos)',fontSize:18}}>${income.toLocaleString()}</div></div>
+          <div><div className="row-sub">支出</div><div className={(data.privacyMode?"blurred":"")} style={{fontFamily:'IBM Plex Mono',color:'var(--neg)',fontSize:18}}>${expense.toLocaleString()}</div></div>
+        </div>
+      </div>
+
+      <div className="card">
+        <div className="card-label">本月支出排行</div>
+        {catList.length===0 ? <div className="empty-hint">本月尚無支出</div> :
+          catList.map(function(entry){
+            const cat = entry[0], amt = entry[1];
+            return (
+              <div key={cat} style={{marginBottom:8}}>
+                <div style={{display:'flex',justifyContent:'space-between',fontSize:12.5,marginBottom:4}}>
+                  <span>{cat}</span><span className={(data.privacyMode?"blurred":"")} style={{fontFamily:'IBM Plex Mono'}}>${amt.toLocaleString()}</span>
+                </div>
+                <div style={{height:5,background:'var(--card-2)',borderRadius:4,overflow:'hidden'}}>
+                  <div style={{height:'100%',width:(amt/maxCat*100)+'%',background:'var(--brass)'}}></div>
+                </div>
+              </div>
+            );
+          })
+        }
+      </div>
+
+      <div className="card">
+        <div className="card-label">體重趨勢</div>
+        {sortedBody.length===0 ? <div className="empty-hint">還沒有體況紀錄</div> :
+          <svg viewBox="0 0 300 80" style={{width:'100%'}}>
+            {(function(){
+              const weights = sortedBody.map(r=>r.weight);
+              const min = Math.min.apply(null, weights), max = Math.max.apply(null, weights);
+              const range = (max-min)||1;
+              const pts = weights.map(function(w,i){
+                const x = weights.length>1 ? i/(weights.length-1)*300 : 150;
+                const y = 70 - ((w-min)/range*60);
+                return x+','+y;
+              }).join(' ');
+              return <polyline points={pts} fill="none" stroke="#C9A03D" strokeWidth="2.2" strokeLinecap="round"/>;
+            })()}
+          </svg>
+        }
+      </div>
+
+      {goal && (
+        <div className="goal-card">
+          <div className="card-label">🎯 目標與獎勵</div>
+          <div style={{fontSize:13,marginBottom:6}}>
+            {goal.type==='weight' && ("目標體重 "+goal.targetValue+" kg")}
+            {goal.type==='savings' && ("目標存款 $"+(goal.targetValue?goal.targetValue.toLocaleString():''))}
+            {goal.type==='custom' && goal.targetText}
+          </div>
+          {goalProgress!==null && <div className="goal-track"><div className="goal-track-fill" style={{width:goalProgress+'%'}}></div></div>}
+          <div className="row-sub" style={{marginTop:10}}>🎁 達成後獎勵：{goal.rewardText}</div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ChipManager({ title, items, onAdd, onDel }){
+  const [input, setInput] = useState('');
+  return (
+    <div className="card">
+      <div className="card-label">{title}</div>
+      <div className="chip-list">
+        {items.map((it,i)=>(
+          <div key={i} className="chip">{it} <span className="del" onClick={()=>onDel(i)}>✕</span></div>
+        ))}
+      </div>
+      <div className="add-row">
+        <input type="text" value={input} onChange={e=>setInput(e.target.value)} placeholder="新增..." />
+        <button className="btn btn-primary" onClick={()=>{ if(input.trim()){ onAdd(input.trim()); setInput(''); } }}>＋</button>
+      </div>
+    </div>
+  );
+}
+
+function SettingsScreen({ data, setData }){
+  const [budgetInput, setBudgetInput] = useState(data.budget.monthlyAmount||'');
+  const [piggyGoalInput, setPiggyGoalInput] = useState(data.piggyGoal||'');
+
+  function updateList(key, updater){
+    setData(d=>({...d, [key]: updater(d[key])}));
+  }
+
+  function exportData(){
+    const blob = new Blob([JSON.stringify(data, null, 2)], {type:'application/json'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = 'raylife-data.json'; a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function clearAll(){
+    if(window.confirm('確定清除所有資料嗎？此動作無法復原')){
+      localStorage.removeItem(STORAGE_KEY);
+      window.location.reload();
+    }
+  }
+
+  return (
+    <div className="screen">
+      <div className="topbar"><div className="title">設定</div></div>
+
+      <div className="group-label">預算與目標</div>
+      <div className="card">
+        <div className="card-label">月預算</div>
+        <div className="field-row">
+          <input type="text" value={budgetInput} onChange={e=>setBudgetInput(e.target.value)} placeholder="例：25000"/>
+          <button className="btn btn-secondary" onClick={()=>setData(d=>({...d,budget:{monthlyAmount:parseFloat(budgetInput)||null}}))}>儲存</button>
+        </div>
+      </div>
+      <div className="card">
+        <div className="card-label">金豬罐年度目標</div>
+        <div className="field-row">
+          <input type="text" value={piggyGoalInput} onChange={e=>setPiggyGoalInput(e.target.value)} placeholder="例：100000"/>
+          <button className="btn btn-secondary" onClick={()=>setData(d=>({...d,piggyGoal:parseFloat(piggyGoalInput)||null}))}>儲存</button>
+        </div>
+      </div>
+
+      <div className="group-label">分類與帳戶</div>
+      <ChipManager title="記帳分類管理" items={data.financeCategories}
+        onAdd={v=>updateList('financeCategories', arr=>[...arr,v])}
+        onDel={i=>updateList('financeCategories', arr=>arr.filter((_,idx)=>idx!==i))} />
+      <ChipManager title="帳戶管理" items={data.accounts}
+        onAdd={v=>updateList('accounts', arr=>[...arr,v])}
+        onDel={i=>updateList('accounts', arr=>arr.filter((_,idx)=>idx!==i))} />
+      <ChipManager title="飲食分類管理" items={data.foodCategories}
+        onAdd={v=>updateList('foodCategories', arr=>[...arr,v])}
+        onDel={i=>updateList('foodCategories', arr=>arr.filter((_,idx)=>idx!==i))} />
+
+      <div className="group-label">資料</div>
+      <div className="card">
+        <button className="btn btn-secondary btn-block" style={{marginBottom:8}} onClick={exportData}>⬇ 匯出所有資料(JSON)</button>
+        <button className="btn btn-danger btn-block" onClick={clearAll}>清除所有資料</button>
+      </div>
+
+      <div className="group-label">關於</div>
+      <div className="card">
+        <div className="row-sub" style={{fontFamily:'IBM Plex Mono'}}>版本 1.0.0（網頁版）</div>
+        <div className="row-sub" style={{marginTop:8,lineHeight:1.6}}>熱量與營養素數值為估算，僅供參考，非醫療建議。所有資料儲存在這個瀏覽器的localStorage裡，換裝置或清除瀏覽器資料會遺失，請定期使用上方「匯出資料」備份。</div>
+      </div>
+    </div>
+  );
+}
+
+function App(){
+  const [data, setData] = useState(loadData);
+  const [page, setPage] = useState('home');
+
+  useEffect(()=>{ localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); }, [data]);
+
+  if(!data.onboardingCompleted){
+    return (
+      <div className="app-shell">
+        <Onboarding onComplete={function(profile, goal, weight){
+          setData(d=>({
+            ...d,
+            userProfile: profile,
+            personalGoal: goal,
+            bodyRecords: weight ? [{id:uid(), date:todayISO(), weight, bodyFat:null, visceralFat:null}] : d.bodyRecords,
+            onboardingCompleted: true,
+          }));
+        }} />
+      </div>
+    );
+  }
+
+  return (
+    <div className="app-shell">
+      {page==='home' && <HomeScreen data={data} setData={setData} />}
+      {page==='records' && <RecordsScreen data={data} setData={setData} />}
+      {page==='trends' && <TrendsScreen data={data} />}
+      {page==='settings' && <SettingsScreen data={data} setData={setData} />}
+
+      <div className="tabbar">
+        <button className={"tab"+(page==='home'?" active":"")} onClick={()=>setPage('home')}><div className="ic">🏠</div>首頁</button>
+        <button className={"tab"+(page==='records'?" active":"")} onClick={()=>setPage('records')}><div className="ic">📋</div>記錄</button>
+        <button className={"tab"+(page==='trends'?" active":"")} onClick={()=>setPage('trends')}><div className="ic">📈</div>趨勢</button>
+        <button className={"tab"+(page==='settings'?" active":"")} onClick={()=>setPage('settings')}><div className="ic">⚙️</div>設定</button>
+      </div>
+    </div>
+  );
+}
+
+const root = ReactDOM.createRoot(document.getElementById('root'));
+root.render(<App />);
+</script>
+</body>
+</html>
